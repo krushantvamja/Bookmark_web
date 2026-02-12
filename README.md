@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Smart Bookmark App
 
-## Getting Started
+Private bookmark manager built with:
+- Next.js (App Router)
+- Supabase Auth (Google OAuth only)
+- Supabase Postgres + Realtime
+- Tailwind CSS
 
-First, run the development server:
+## Submission Links
+- Live Vercel URL: `ADD_YOUR_VERCEL_URL_HERE`
+- GitHub Repo: `ADD_YOUR_GITHUB_REPO_URL_HERE`
 
+## Features
+- Google OAuth login only (no email/password forms)
+- Add bookmarks (`title` + `url`)
+- Bookmarks are private per user (RLS enforced)
+- Realtime updates across tabs without refresh
+- Delete your own bookmarks
+
+## Local Setup
+1. Install dependencies:
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. Create `.env.local` from `.env.example` and fill values:
+```bash
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+3. In Supabase SQL Editor, run:
+- `supabase/schema.sql`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+4. In Supabase dashboard:
+- Enable Google provider: Auth -> Providers -> Google
+- Add Site URL:
+  - `http://localhost:3000`
+  - your Vercel production URL
+- Add Redirect URLs:
+  - `http://localhost:3000/auth/callback`
+  - `https://YOUR_VERCEL_DOMAIN/auth/callback`
 
-## Learn More
+5. Run locally:
+```bash
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy to Vercel
+1. Push this project to a public GitHub repo.
+2. Import that repo in Vercel.
+3. Set environment variables in Vercel project settings:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+4. Deploy.
+5. Add your Vercel URL in Supabase Auth settings (Site URL + Redirect URL).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Database Security
+`supabase/schema.sql` enables Row Level Security and policies so each user can only:
+- `SELECT` their own rows
+- `INSERT` rows where `user_id = auth.uid()`
+- `DELETE` their own rows
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+This ensures User A cannot read or delete User B bookmarks.
 
-## Deploy on Vercel
+## Problems Faced and Solutions
+1. OAuth redirect/session handling in Next.js App Router:
+   - Problem: after Google login, session cookies were not reliably finalized without explicit callback handling.
+   - Solution: implemented `/auth/callback` route and used `exchangeCodeForSession`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+2. Realtime duplicate entries in same tab:
+   - Problem: local insert + realtime INSERT event can both add the same row.
+   - Solution: dedupe bookmarks in state by `id` before adding.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+3. TypeScript env var type errors:
+   - Problem: `process.env.*` values are `string | undefined` and broke Supabase client type checks.
+   - Solution: added strict `requireEnv` helper that validates and returns `string`.
